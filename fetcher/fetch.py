@@ -65,24 +65,34 @@ def run(out_dir: Path, client=None, sleep: Callable[[float], None] = time.sleep)
         rows = fetch_with_retry(lambda: client.game_log(season), sleep=sleep)
         sleep(1)  # pausa curta entre chamadas, para não parecer robô agressivo
         schedule = fetch_with_retry(lambda: client.schedule(season), sleep=sleep)
-        if not rows:
-            raise ValueError("a NBA devolveu zero jogos")
         files = {
-            "players.json": build_players(rows),
-            "logs.json": build_logs(rows),
             "today.json": build_today(schedule, now),
             "meta.json": {"updated_at": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "season": season},
         }
+        if rows:
+            files["players.json"] = build_players(rows)
+            files["logs.json"] = build_logs(rows)
+        else:
+            # Entressafra (temporada nova sem jogos ainda): mantém os jogos da temporada passada,
+            # mas atualiza agenda e meta para o robô continuar ativo no GitHub.
+            print("Temporada sem jogos ainda; mantendo os jogos anteriores.")
     except Exception as err:  # noqa: BLE001
         print(f"Coleta falhou, dados antigos mantidos: {err}", file=sys.stderr)
         return False
     out_dir.mkdir(parents=True, exist_ok=True)
+    for name, empty in (("players.json", []), ("logs.json", {})):
+        if name not in files and not (out_dir / name).exists():
+            files[name] = empty
     for name, data in files.items():
         write_atomic(out_dir / name, data)
-    print(f"Ok: {len(files['players.json'])} jogadores, {len(files['today.json'])} jogos próximos.")
+    print(f"Ok: {len(rows)} linhas de jogos, {len(files['today.json'])} jogos próximos.")
     return True
 
 
+def main(out_dir: Path, client=None, sleep: Callable[[float], None] = time.sleep) -> int:
+    """Código de saída: 1 quando a coleta falha, para a execução ficar vermelha no GitHub."""
+    return 0 if run(out_dir, client=client, sleep=sleep) else 1
+
+
 if __name__ == "__main__":
-    run(Path(__file__).resolve().parent.parent / "app" / "data")
-    sys.exit(0)
+    sys.exit(main(Path(__file__).resolve().parent.parent / "app" / "data"))

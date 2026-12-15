@@ -1,5 +1,5 @@
 // Service worker: app abre sem internet; dados sempre tentam a rede primeiro.
-const CACHE = "linha-certa-v2";
+const CACHE = "linha-certa-__BUILD__"; // trocado pelo código da versão na publicação
 const SHELL = [
   "./", "index.html", "styles.css", "manifest.webmanifest",
   "js/ui.js", "js/stats.js", "js/search.js", "js/chart.js", "js/data.js", "js/time.js", "js/favorites.js",
@@ -7,7 +7,7 @@ const SHELL = [
 ];
 
 self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: "reload" })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", (e) => {

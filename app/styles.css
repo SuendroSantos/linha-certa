@@ -12,6 +12,7 @@
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 body {
   margin: 0; background: var(--bg); color: var(--text);
   padding: env(safe-area-inset-top) 0 calc(72px + env(safe-area-inset-bottom));

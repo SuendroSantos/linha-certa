@@ -73,3 +73,32 @@ def test_run_ok_grava_os_quatro_arquivos(tmp_path):
     assert logs["1"][0][:2] == ["2026-12-10", "LAL"]
     assert meta["updated_at"].endswith("Z")
     assert meta["season"]
+
+
+class OffSeasonClient(OkClient):
+    def game_log(self, season):
+        return []
+
+
+def test_main_devolve_1_quando_a_coleta_falha(tmp_path):
+    from fetcher.fetch import main
+    assert main(tmp_path, client=BrokenClient(), sleep=lambda s: None) == 1
+    assert main(tmp_path, client=OkClient(), sleep=lambda s: None) == 0
+
+
+def test_entressafra_mantem_jogos_antigos_e_atualiza_meta_e_agenda(tmp_path):
+    (tmp_path / "logs.json").write_bytes(b'{"1":[]}')
+    (tmp_path / "players.json").write_bytes(b'[]')
+    (tmp_path / "meta.json").write_bytes(b'{"updated_at":"2000-01-01T00:00:00Z","season":"1999-00"}')
+    assert run(tmp_path, client=OffSeasonClient(), sleep=lambda s: None) is True
+    assert (tmp_path / "logs.json").read_bytes() == b'{"1":[]}'
+    assert (tmp_path / "players.json").read_bytes() == b'[]'
+    meta = json.loads((tmp_path / "meta.json").read_text(encoding="utf-8"))
+    assert meta["updated_at"] != "2000-01-01T00:00:00Z"
+    assert (tmp_path / "today.json").exists()
+
+
+def test_entressafra_sem_dados_antigos_cria_arquivos_vazios(tmp_path):
+    assert run(tmp_path, client=OffSeasonClient(), sleep=lambda s: None) is True
+    assert json.loads((tmp_path / "logs.json").read_text(encoding="utf-8")) == {}
+    assert json.loads((tmp_path / "players.json").read_text(encoding="utf-8")) == []

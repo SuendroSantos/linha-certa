@@ -57,6 +57,9 @@ jobs:
           git diff --cached --quiet || git commit -m "dados atualizados"
           git push
 
+      - name: Carimbar a versão do app
+        run: sed -i "s/__BUILD__/${GITHUB_SHA::7}/" app/sw.js
+
       - uses: actions/configure-pages@v5
 
       - uses: actions/upload-pages-artifact@v3
