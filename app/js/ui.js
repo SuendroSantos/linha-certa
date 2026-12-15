@@ -2,6 +2,10 @@ import { MARKETS, parseLine, marketValue, summarize, vsOpponent } from "./stats.
 import { searchPlayers } from "./search.js";
 import { barChartSVG } from "./chart.js";
 import { loadData } from "./data.js";
+import { formatBrt } from "./time.js";
+import { createFavorites } from "./favorites.js";
+
+const favs = createFavorites();
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -60,7 +64,56 @@ function renderResult() {
     ${today ? `<div class="row">${card(`Hoje ${today.home ? "vs" : "@"} ${esc(today.opp)} · histórico`, vs)}</div>` : ""}
     <div class="chartbox"><h3>Últimos ${last20.length} jogos (linha tracejada = ${String(line).replace(".", ",")})</h3>${barChartSVG(last20, line)}</div>
     <button class="fav" id="favbtn"></button>`;
-  window.dispatchEvent(new CustomEvent("result-rendered", { detail: { line } }));
+  const fav = { playerId: state.player.id, market: state.market, line };
+  const btn = $("favbtn");
+  const paint = () => (btn.textContent = favs.has(favs.keyOf(fav)) ? "★ Nos favoritos (tocar para remover)" : "☆ Salvar nos favoritos");
+  btn.onclick = () => { favs.has(favs.keyOf(fav)) ? favs.remove(favs.keyOf(fav)) : favs.add(fav); paint(); };
+  paint();
+}
+
+// ---------- Hoje ----------
+function rosterOf(team) {
+  const avgMin = (p) => {
+    const g = (state.data.logs[String(p.id)] || []).filter((x) => x[3] > 0).slice(0, 10);
+    return g.length ? g.reduce((a, x) => a + x[3], 0) / g.length : 0;
+  };
+  return state.data.players.filter((p) => p.team === team).map((p) => ({ p, m: avgMin(p) })).filter((x) => x.m > 0)
+    .sort((a, b) => b.m - a.m).map((x) => x.p);
+}
+
+function renderToday() {
+  const box = $("tab-hoje");
+  const games = state.data.today || [];
+  if (!games.length) { box.innerHTML = `<p class="msg">Nenhum jogo nas próximas horas.</p>`; return; }
+  box.innerHTML = `<h3 class="sub">Próximos jogos (horário de Brasília)</h3><ul class="list">${games
+    .map((g, i) => `<li><div class="game"><span class="teams"><button data-t="${esc(g.away)}" data-i="${i}">${esc(g.away)}</button> @ <button data-t="${esc(g.home)}" data-i="${i}">${esc(g.home)}</button></span><span class="time">${formatBrt(g.tipoff)}</span></div><div class="roster" id="roster-${i}"></div></li>`)
+    .join("")}</ul>`;
+  box.querySelectorAll(".teams button").forEach((b) => (b.onclick = () => {
+    const players = rosterOf(b.dataset.t);
+    const r = $(`roster-${b.dataset.i}`);
+    r.innerHTML = players.length ? players.map((p, j) => `<button class="chip" data-j="${j}">${esc(p.name)}</button>`).join("") : `<span class="msg">Sem jogadores.</span>`;
+    r.querySelectorAll("button").forEach((c) => (c.onclick = () => openCheck(players[+c.dataset.j])));
+  }));
+}
+
+// ---------- Favoritos ----------
+function renderFavorites() {
+  const box = $("tab-favoritos");
+  const list = favs.list();
+  if (!list.length) { box.innerHTML = `<p class="msg">Nenhum favorito ainda. Checa uma linha e toque em "Salvar nos favoritos".</p>`; return; }
+  const byId = new Map(state.data.players.map((p) => [p.id, p]));
+  box.innerHTML = `<ul class="list">${list.map((f, i) => {
+    const p = byId.get(f.playerId);
+    if (!p || !MARKETS[f.market]) return "";
+    const r = summarize(state.data.logs[String(p.id)] || [], f.market, f.line).windows.l10;
+    const fr = fmtRate(r);
+    return `<li class="favitem"><div class="info" data-i="${i}"><strong>${esc(p.name)}</strong><small>Over ${String(f.line).replace(".", ",")} ${esc(MARKETS[f.market].label)} · Últ. 10: <span class="${fr.cls}">${fr.v}</span> (${fr.s})</small></div><button class="del" data-k="${esc(favs.keyOf(f))}" aria-label="Remover">×</button></li>`;
+  }).join("")}</ul>`;
+  box.querySelectorAll(".info").forEach((el) => (el.onclick = () => {
+    const f = list[+el.dataset.i];
+    openCheck(byId.get(f.playerId), f.market, f.line);
+  }));
+  box.querySelectorAll(".del").forEach((b) => (b.onclick = () => { favs.remove(b.dataset.k); renderFavorites(); }));
 }
 
 function pickPlayer(p) {
@@ -91,7 +144,9 @@ function renderMarkets() {
 export function showTab(name) {
   document.querySelectorAll(".tab").forEach((t) => (t.hidden = t.id !== `tab-${name}`));
   document.querySelectorAll(".tabbar button").forEach((b) => b.classList.toggle("active", b.dataset.tab === name));
-  window.dispatchEvent(new CustomEvent("tab-shown", { detail: name }));
+  if (!state.data) return;
+  if (name === "hoje") renderToday();
+  if (name === "favoritos") renderFavorites();
 }
 
 export function openCheck(player, market, line) {
@@ -109,15 +164,16 @@ async function init() {
   renderMarkets();
   const data = await loadData();
   if (data.error) {
-    $("result").innerHTML = `<p class="msg">Dados ainda não disponíveis. Tente mais tarde.</p>`;
+    const msg = `<p class="msg">Dados ainda não disponíveis. Tente mais tarde.</p>`;
+    ["result", "tab-hoje", "tab-favoritos"].forEach((id) => ($(id).innerHTML = msg));
     console.warn(data.error);
     return;
   }
   state.data = data;
+  $("updated").textContent = `Dados atualizados em: ${formatBrt(data.meta.updated_at)}`;
   $("q").oninput = renderSuggestions;
   $("line").oninput = renderResult;
   renderResult();
-  window.dispatchEvent(new CustomEvent("data-ready"));
 }
 
 init();
