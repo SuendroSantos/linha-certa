@@ -13,6 +13,8 @@ from datetime import datetime, timedelta, timezone
 from typing import Callable
 from zoneinfo import ZoneInfo
 
+from fetcher.transform import espn_year
+
 SITE = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/"
 WEB = "https://site.web.api.espn.com/apis/common/v3/sports/basketball/nba/"
 ET = ZoneInfo("America/New_York")
@@ -106,25 +108,40 @@ class EspnClient:
                 self.sleep(2 * (i + 1))
         raise RuntimeError("inalcançável")
 
-    def game_log(self, season: str) -> list[dict]:
-        players: list[tuple[int, str]] = []
-        for team_id, _ in parse_teams(self._retry("teams")):
-            players += parse_roster(self._retry(f"teams/{team_id}/roster"))
+    def players(self) -> list[tuple[int, str]]:
+        if not hasattr(self, "_players"):
+            found: list[tuple[int, str]] = []
+            for team_id, _ in parse_teams(self._retry("teams")):
+                found += parse_roster(self._retry(f"teams/{team_id}/roster"))
+            self._players = found
+        return self._players
+
+    def _logs(self, season: str, query: str = "") -> list[dict]:
+        players = self.players()
 
         def one(p):
             pid, name = p
             try:
-                return parse_gamelog(self._retry(f"athletes/{pid}/gamelog"), pid, name, season)
+                return parse_gamelog(self._retry(f"athletes/{pid}/gamelog{query}"), pid, name, season)
             except Exception as err:  # noqa: BLE001
-                print(f"Jogador {name} ({pid}) falhou: {err}", file=sys.stderr)
+                print(f"Jogador {name} ({pid}) falhou em {season}: {err}", file=sys.stderr)
                 return None
 
         with ThreadPoolExecutor(self.workers) as pool:
             results = list(pool.map(one, players))
         failed = sum(r is None for r in results)
         if players and failed > len(players) * 0.2:
-            raise RuntimeError(f"{failed} de {len(players)} jogadores falharam")
+            raise RuntimeError(f"{failed} de {len(players)} jogadores falharam em {season}")
         return [row for r in results if r for row in r]
+
+    def game_log(self, season: str) -> list[dict]:
+        return self._logs(season)
+
+    def past_logs(self, seasons: list[str]) -> list[dict]:
+        rows: list[dict] = []
+        for s in seasons:
+            rows += self._logs(s, f"?season={espn_year(s)}")
+        return rows
 
     def schedule(self, season: str) -> list[dict]:
         today = datetime.now(ET).date()

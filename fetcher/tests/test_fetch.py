@@ -102,3 +102,27 @@ def test_entressafra_sem_dados_antigos_cria_arquivos_vazios(tmp_path):
     assert run(tmp_path, client=OffSeasonClient(), sleep=lambda s: None) is True
     assert json.loads((tmp_path / "logs.json").read_text(encoding="utf-8")) == {}
     assert json.loads((tmp_path / "players.json").read_text(encoding="utf-8")) == []
+
+
+class PastClient(OkClient):
+    def past_logs(self, seasons):
+        return [{**ROW, "GAME_DATE": "2025-03-01", "MATCHUP": "DEN @ POR", "PTS": 40}]
+
+
+class BrokenPastClient(OkClient):
+    def past_logs(self, seasons):
+        raise ConnectionError("fora do ar")
+
+
+def test_run_grava_historico_de_temporadas_passadas(tmp_path):
+    assert run(tmp_path, client=PastClient(), sleep=lambda s: None) is True
+    h2h = json.loads((tmp_path / "h2h.json").read_text(encoding="utf-8"))
+    assert h2h["1"][0][:3] == ["2025-03-01", "POR", False]
+    assert h2h["1"][0][4] == 40
+
+
+def test_falha_no_historico_nao_derruba_a_coleta(tmp_path):
+    (tmp_path / "h2h.json").write_bytes(b'{"antigo":[]}')
+    assert run(tmp_path, client=BrokenPastClient(), sleep=lambda s: None) is True
+    assert (tmp_path / "h2h.json").read_bytes() == b'{"antigo":[]}'
+    assert (tmp_path / "logs.json").exists()

@@ -13,7 +13,7 @@ if __package__ in (None, ""):  # permite `python fetcher/fetch.py`
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from fetcher.espn import EspnClient
-from fetcher.transform import build_logs, build_players, build_today, current_season
+from fetcher.transform import build_logs, build_players, build_today, current_season, previous_seasons
 
 T = TypeVar("T")
 
@@ -66,7 +66,20 @@ def run(out_dir: Path, client=None, sleep: Callable[[float], None] = time.sleep)
     for name, data in files.items():
         write_atomic(out_dir / name, data)
     print(f"Ok: {len(rows)} linhas de jogos, {len(files['today.json'])} jogos próximos.")
+    _write_h2h(out_dir, client, season, sleep)
     return True
+
+
+def _write_h2h(out_dir: Path, client, season: str, sleep) -> None:
+    """Jogos das 2 temporadas anteriores, para o confronto direto. Falha aqui não derruba a coleta."""
+    if not hasattr(client, "past_logs"):
+        return
+    try:
+        rows = fetch_with_retry(lambda: client.past_logs(previous_seasons(season, 2)), attempts=2, sleep=sleep)
+        write_atomic(out_dir / "h2h.json", build_logs(rows))
+        print(f"Histórico: {len(rows)} jogos das temporadas anteriores.")
+    except Exception as err:  # noqa: BLE001
+        print(f"Histórico falhou, mantido o anterior: {err}", file=sys.stderr)
 
 
 def main(out_dir: Path, client=None, sleep: Callable[[float], None] = time.sleep) -> int:

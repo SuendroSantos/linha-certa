@@ -1,4 +1,4 @@
-import { MARKETS, parseLine, marketValue, summarize, vsOpponent } from "./stats.js";
+import { MARKETS, parseLine, marketValue, summarize, headToHead } from "./stats.js";
 import { searchPlayers } from "./search.js";
 import { barChartSVG } from "./chart.js";
 import { loadData } from "./data.js";
@@ -10,7 +10,7 @@ const favs = createFavorites();
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
-const state = { data: null, player: null, market: "pts" };
+const state = { data: null, player: null, market: "pts", opp: null };
 
 // ---------- Checar linha ----------
 function fmtRate(r) {
@@ -48,7 +48,8 @@ function renderResult() {
   const played = games.filter((g) => g[3] > 0);
   const last20 = played.slice(0, 20).reverse().map((g) => marketValue(g, state.market));
   const today = opponentToday(state.player.team);
-  const vs = today ? vsOpponent(games, state.market, line, today.opp) : null;
+  const opp = state.opp || today?.opp || null;
+  const h2h = opp ? headToHead(games, state.data.h2h?.[String(state.player.id)], state.market, line, opp, 10) : null;
   const num = (x) => (x == null ? "—" : x.toFixed(1).replace(".", ","));
 
   out.innerHTML = `
@@ -61,9 +62,11 @@ function renderResult() {
       <div class="card"><div class="k">Mediana</div><div class="v">${num(s.median)}</div></div>
     </div>
     <div class="row">${card("Em casa", s.home)}${card("Fora", s.away)}</div>
-    ${today ? `<div class="row">${card(`Hoje ${today.home ? "vs" : "@"} ${esc(today.opp)} · histórico`, vs)}</div>` : ""}
+    ${h2hBlock(opp, today, h2h, line)}
     <div class="chartbox"><h3>Últimos ${last20.length} jogos (linha tracejada = ${String(line).replace(".", ",")})</h3>${barChartSVG(last20, line)}</div>
     <button class="fav" id="favbtn"></button>`;
+  const sel = $("oppsel");
+  if (sel) sel.onchange = () => { state.opp = sel.value || null; renderResult(); };
   const fav = { playerId: state.player.id, market: state.market, line };
   const btn = $("favbtn");
   const paint = () => (btn.textContent = favs.has(favs.keyOf(fav)) ? "★ Nos favoritos (tocar para remover)" : "☆ Salvar nos favoritos");
@@ -116,8 +119,25 @@ function renderFavorites() {
   box.querySelectorAll(".del").forEach((b) => (b.onclick = () => { favs.remove(b.dataset.k); renderFavorites(); }));
 }
 
+function teamsList() {
+  return [...new Set(state.data.players.map((p) => p.team))].filter((t) => t && t !== state.player?.team).sort();
+}
+
+function h2hBlock(opp, today, h, line) {
+  const options = [`<option value="">${today ? `Hoje: ${today.home ? "vs" : "@"} ${esc(today.opp)}` : "Escolha um time"}</option>`]
+    .concat(teamsList().map((t) => `<option value="${esc(t)}" ${t === state.opp ? "selected" : ""}>${esc(t)}</option>`)).join("");
+  const head = `<div class="h2hhead"><h3>Confronto direto (últ. 3 temporadas)</h3><select id="oppsel" aria-label="Adversário">${options}</select></div>`;
+  if (!opp) return `<div class="chartbox">${head}<p class="msg">Sem jogo hoje. Escolha um adversário.</p></div>`;
+  if (!h.total) return `<div class="chartbox">${head}<p class="msg">Nenhum jogo contra ${esc(opp)} nas últimas 3 temporadas.</p></div>`;
+  const f = fmtRate(h);
+  const fmtDate = (d) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(2, 4)}`;
+  const rows = h.games.map((g) => `<li><span>${fmtDate(g.date)} · ${g.home ? "vs" : "@"} ${esc(opp)}</span><strong class="${g.cls === "over" ? "good" : g.cls === "under" ? "bad" : ""}">${g.value} ${g.cls === "over" ? "✓" : g.cls === "under" ? "✗" : "="}</strong></li>`).join("");
+  return `<div class="chartbox">${head}<p class="h2hsum">Contra ${esc(opp)}: <span class="${f.cls}">${f.v}</span> · ${f.s} nos últimos ${h.total} jogos (linha ${String(line).replace(".", ",")})</p><ul class="h2hlist">${rows}</ul></div>`;
+}
+
 function pickPlayer(p) {
   state.player = p;
+  state.opp = null;
   $("q").value = "";
   $("suggestions").innerHTML = "";
   const box = $("picked");

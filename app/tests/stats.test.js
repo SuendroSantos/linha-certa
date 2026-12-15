@@ -83,3 +83,22 @@ test("vsOpponent filtra pelo adversário de cada jogo", () => {
   assert.equal(r.total, 2);
   assert.equal(r.over, 2);
 });
+
+test("headToHead junta temporadas, filtra o adversário e pega os 10 mais recentes", async () => {
+  const { headToHead } = await import("../js/stats.js");
+  const cur = [["2026-12-01", "POR", true, 30, 30, 5, 5, 2], ["2026-11-01", "LAL", true, 30, 10, 5, 5, 2]];
+  const past = Array.from({ length: 12 }, (_, i) => [`2025-0${(i % 9) + 1}-1${i % 10}`, "POR", false, 30, i < 6 ? 30 : 10, 5, 5, 2]);
+  past.push(["2025-01-01", "POR", false, 0, 0, 0, 0, 0]); // não jogou
+  const h = headToHead(cur, past, "pts", 25.5, "POR", 10);
+  assert.equal(h.total, 10);
+  assert.equal(h.games.length, 10);
+  assert.equal(h.games[0].date, "2026-12-01");
+  assert.deepEqual(h.games[0], { date: "2026-12-01", value: 30, home: true, cls: "over" });
+  assert.ok(h.games.every((g, i) => i === 0 || g.date <= h.games[i - 1].date));
+});
+
+test("headToHead sem histórico passado usa só a temporada atual", async () => {
+  const { headToHead } = await import("../js/stats.js");
+  const h = headToHead([["2026-12-01", "POR", true, 30, 30, 5, 5, 2]], undefined, "pts", 25.5, "POR");
+  assert.equal(h.total, 1);
+});

@@ -59,3 +59,13 @@ def build_today(games: list[dict], now: datetime) -> list[dict]:
 def current_season(today: date) -> str:
     start = today.year if today.month >= 8 else today.year - 1
     return f"{start}-{str(start + 1)[2:]}"
+
+
+def previous_seasons(season: str, n: int) -> list[str]:
+    start = int(season[:4])
+    return [f"{y}-{str(y + 1)[2:]}" for y in range(start - 1, start - 1 - n, -1)]
+
+
+def espn_year(season: str) -> int:
+    """A ESPN identifica a temporada pelo ano em que ela termina: 2025-26 -> 2026."""
+    return int(season[:4]) + 1

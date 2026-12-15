@@ -99,3 +99,17 @@ def test_client_falha_se_a_maioria_dos_jogadores_falhar():
 
     with pytest.raises(RuntimeError):
         EspnClient(get_json=get_json, sleep=lambda s: None).game_log("2026-27")
+
+
+def test_client_busca_temporadas_passadas_com_o_ano_da_espn():
+    past = {**GAMELOG, "seasonTypes": [{**GAMELOG["seasonTypes"][0], "displayName": "2025-26 Regular Season"}]}
+    pages = {
+        "teams": {"sports": [{"leagues": [{"teams": [{"team": {"id": "7", "abbreviation": "DEN"}}]}]}]},
+        "teams/7/roster": {"athletes": [{"id": "1", "displayName": "J1"}]},
+        "athletes/1/gamelog": GAMELOG,
+        "athletes/1/gamelog?season=2026": past,
+    }
+    client = EspnClient(get_json=lambda p: pages[p], sleep=lambda s: None)
+    client.game_log("2026-27")
+    rows = client.past_logs(["2025-26"])
+    assert len(rows) == 2 and {r["PLAYER_ID"] for r in rows} == {1}

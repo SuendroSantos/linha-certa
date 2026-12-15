@@ -61,3 +61,9 @@ def test_current_season():
     assert current_season(date(2026, 12, 15)) == "2026-27"
     assert current_season(date(2027, 3, 1)) == "2026-27"
     assert current_season(date(2027, 10, 20)) == "2027-28"
+
+
+def test_temporadas_anteriores_e_ano_da_espn():
+    from fetcher.transform import espn_year, previous_seasons
+    assert previous_seasons("2026-27", 2) == ["2025-26", "2024-25"]
+    assert espn_year("2025-26") == 2026

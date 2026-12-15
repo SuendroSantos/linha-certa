@@ -62,3 +62,17 @@ export function summarize(games, market, line) {
 export function vsOpponent(games, market, line, opp) {
   return hitRate(games.filter((g) => g[1] === opp), market, line, null);
 }
+
+// Confronto direto: temporada atual + anteriores, só contra `opp`, os n mais recentes.
+export function headToHead(current, past, market, line, opp, n = 10) {
+  const games = played([...(current || []), ...(past || [])])
+    .filter((g) => g[1] === opp)
+    .sort((a, b) => (a[0] < b[0] ? 1 : a[0] > b[0] ? -1 : 0))
+    .slice(0, n);
+  const r = hitRate(games, market, line, null);
+  r.games = games.map((g) => {
+    const value = marketValue(g, market);
+    return { date: g[0], value, home: g[2], cls: value > line ? "over" : value < line ? "under" : "push" };
+  });
+  return r;
+}

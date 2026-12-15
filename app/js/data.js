@@ -18,8 +18,22 @@ export async function loadData(fetchFn = globalThis.fetch?.bind(globalThis)) {
         return [name, body];
       }),
     );
-    return Object.fromEntries(entries);
+    const data = Object.fromEntries(entries);
+    data.h2h = await loadOptional(fetchFn, "h2h");
+    return data;
   } catch (err) {
     return { error: String(err?.message || err) };
+  }
+}
+
+// Arquivo opcional (histórico de confronto): se faltar ou vier quebrado, o app segue sem ele.
+async function loadOptional(fetchFn, name) {
+  try {
+    const res = await fetchFn(`data/${name}.json`);
+    if (!res.ok) return {};
+    const body = await res.json();
+    return body && typeof body === "object" && !Array.isArray(body) ? body : {};
+  } catch {
+    return {};
   }
 }
