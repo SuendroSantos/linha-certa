@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0d1117">
+  <title>Linha Certa</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="top">
+    <h1>Linha <span>Certa</span></h1>
+    <p id="updated" class="updated"></p>
+  </header>
+
+  <main>
+    <section id="tab-hoje" class="tab" hidden></section>
+
+    <section id="tab-checar" class="tab">
+      <label class="field">
+        <span>Jogador</span>
+        <input id="q" type="search" placeholder="Ex.: Jokic" autocomplete="off" autocorrect="off" spellcheck="false">
+      </label>
+      <ul id="suggestions" class="suggestions" role="listbox"></ul>
+      <div id="picked" class="picked" hidden></div>
+
+      <div class="markets" id="markets" role="radiogroup" aria-label="Mercado"></div>
+
+      <label class="field">
+        <span>Linha</span>
+        <input id="line" inputmode="decimal" placeholder="Ex.: 25,5" autocomplete="off">
+      </label>
+
+      <div id="result" class="result" aria-live="polite"></div>
+    </section>
+
+    <section id="tab-favoritos" class="tab" hidden></section>
+  </main>
+
+  <p class="disclaimer">Dados para análise. Não é recomendação de aposta.</p>
+
+  <nav class="tabbar">
+    <button data-tab="hoje">Hoje</button>
+    <button data-tab="checar" class="active">Checar linha</button>
+    <button data-tab="favoritos">Favoritos</button>
+  </nav>
+
+  <script type="module" src="js/ui.js"></script>
+</body>
+</html>
