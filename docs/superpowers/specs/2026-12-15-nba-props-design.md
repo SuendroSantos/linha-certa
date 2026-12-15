@@ -77,3 +77,7 @@ Um app pessoal, inspirado na ideia do Props.Cash, para pesquisar props de jogado
 - Jogos em que o jogador não entrou em quadra (0 minutos) não contam na taxa de acerto.
 - Só a temporada regular atual conta. Se o jogador tiver menos de 20 jogos, o app mostra "últimos 20" com o número real (ex.: "9/14").
 - A tela "Hoje" e o adversário do dia vêm da agenda baixada na última atualização. Mudança de horário em cima da hora pode demorar até a próxima atualização.
+
+## Atualização (15/12/2026): fonte trocada para a ESPN
+
+O stats.nba.com não responde aos servidores do GitHub Actions (testado: 4 tentativas, 60 s cada, sem resposta). A coleta passou a usar os dados públicos da ESPN, que respondem da nuvem. Comparação com os dados oficiais do mesmo dia: 8.306 de 8.332 jogos com estatísticas idênticas; as 26 diferenças são só a marcação casa/fora de um jogo em campo neutro. Jogadores dispensados, fora dos elencos atuais, não aparecem.

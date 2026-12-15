@@ -1,4 +1,4 @@
-"""Baixa os dados da NBA e grava os JSONs do app. Nunca apaga dados antigos em caso de falha."""
+"""Baixa os dados da NBA (via ESPN) e grava os JSONs do app. Nunca apaga dados antigos em caso de falha."""
 from __future__ import annotations
 
 import json
@@ -12,6 +12,7 @@ from typing import Callable, TypeVar
 if __package__ in (None, ""):  # permite `python fetcher/fetch.py`
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from fetcher.espn import EspnClient
 from fetcher.transform import build_logs, build_players, build_today, current_season
 
 T = TypeVar("T")
@@ -36,29 +37,8 @@ def write_atomic(path: Path, data) -> None:
     os.replace(tmp, path)
 
 
-class NbaClient:
-    def game_log(self, season: str) -> list[dict]:
-        from nba_api.stats.endpoints import leaguegamelog
-
-        result = leaguegamelog.LeagueGameLog(
-            player_or_team_abbreviation="P", season=season,
-            season_type_all_star="Regular Season", timeout=60,
-        )  # sem headers=: os cabeçalhos padrão do nba_api são os que o stats.nba.com aceita
-        return result.get_data_frames()[0].to_dict("records")
-
-    def schedule(self, season: str) -> list[dict]:
-        from nba_api.stats.endpoints import scheduleleaguev2
-
-        df = scheduleleaguev2.ScheduleLeagueV2(season=season, timeout=60).get_data_frames()[0]
-        return [
-            {"home": r["homeTeam_teamTricode"], "away": r["awayTeam_teamTricode"], "tipoff": r["gameDateTimeUTC"]}
-            for r in df.to_dict("records")
-            if r["homeTeam_teamTricode"] and r["awayTeam_teamTricode"]
-        ]
-
-
 def run(out_dir: Path, client=None, sleep: Callable[[float], None] = time.sleep) -> bool:
-    client = client or NbaClient()
+    client = client or EspnClient()
     now = datetime.now(timezone.utc)
     season = current_season(now.date())
     try:

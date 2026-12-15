@@ -44,5 +44,5 @@ Pronto: o ícone do Linha Certa aparece na tela, abre em tela cheia e funciona m
 
 ## Se algo der errado
 
-- **A atualização ficou vermelha:** abra a execução em **Actions** e veja o passo "Baixar dados da NBA". Se aparecer "Coleta falhou", o site da NBA bloqueou o acesso naquela hora — os dados antigos continuam no app. Se isso acontecer sempre, peça ajuda ao Claude.
+- **A atualização ficou vermelha:** abra a execução em **Actions** e veja o passo "Baixar dados da NBA". Se aparecer "Coleta falhou", a ESPN (de onde vêm os dados) não respondeu naquela hora — os dados antigos continuam no app. Se isso acontecer sempre, peça ajuda ao Claude.
 - **O app não mostra a versão nova depois de uma mudança:** feche o app e abra de novo (às vezes duas vezes).
